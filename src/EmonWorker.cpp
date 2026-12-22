@@ -3,11 +3,6 @@
 #include <QThread>
 #include <libavm-emon/Exceptions.h>
 
-namespace
-{
-constexpr int kOuterAttempts = 3; // see libavm-emon examples/get_analog_inputs: USB occasionally stalls
-}
-
 EmonWorker::EmonWorker(QObject *parent) : QObject(parent)
 {
     qRegisterMetaType<avm_emon::SupportedLimits>();
@@ -36,6 +31,10 @@ void EmonWorker::connectDevice(const QString &port, bool usb)
     emit busy(true);
     try
     {
+#ifdef Q_OS_WIN
+        // D2XX already bounds retries inside the library.
+        pollAttempts_ = usb ? 1 : 3;
+#endif
         device_ = std::make_unique<avm_emon::Device>(
             port, usb ? avm_emon::LinkType::Usb : avm_emon::LinkType::Rs232);
         device_->connectDevice();
@@ -147,7 +146,7 @@ void EmonWorker::pollOnce()
     inPoll_ = true;
     QString lastError;
     bool ok = false;
-    for (int attempt = 0; attempt < kOuterAttempts && !ok; ++attempt)
+    for (int attempt = 0; attempt < pollAttempts_ && !ok; ++attempt)
     {
         if (pendingShutdown_ || pendingDisconnect_ || pendingLimits_)
             break; // don't keep retrying when the user already asked for something else
@@ -180,7 +179,8 @@ void EmonWorker::pollOnce()
         schedulePoll(0);
     else
     {
-        emit log(QStringLiteral("ERROR getAnalogInputs (%1 attempts): %2").arg(kOuterAttempts).arg(lastError));
+        emit measurementFailed();
+        emit log(QStringLiteral("ERROR getAnalogInputs: %1").arg(lastError));
         schedulePoll(1000);
     }
 }

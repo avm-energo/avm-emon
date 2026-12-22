@@ -32,6 +32,7 @@ signals:
     void log(const QString &line);
     void connectedChanged(bool connected);
     void busy(bool on);
+    void measurementFailed();
     void deviceInfo(const QString &text);
     void supportedLimits(const avm_emon::SupportedLimits &limits);
     // Calibrated values plus the limit configuration they were measured under.
@@ -49,7 +50,9 @@ private:
     avm_emon::SupportedLimits limits_;
     QTimer *pollTimer_ = nullptr;
 
-    // Transport::request() spins a nested QEventLoop, which would run our queued slots *inside* a
+    int pollAttempts_ = 3;
+
+    // The serial transport spins a nested QEventLoop, which would run our queued slots *inside* a
     // device call (destroying the transport under it, or interleaving two requests on one port).
     // So while a poll is in flight, requests are only recorded and executed once it has returned.
     bool inPoll_ = false;

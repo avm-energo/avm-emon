@@ -195,6 +195,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     connect(worker_, &EmonWorker::deviceInfo, infoLabel_, &QLabel::setText);
     connect(worker_, &EmonWorker::supportedLimits, this, &MainWindow::onSupportedLimits);
     connect(worker_, &EmonWorker::measured, this, &MainWindow::onMeasured);
+    connect(worker_, &EmonWorker::measurementFailed, this, [this] {
+        ++failed_;
+        updateReadStatus();
+    });
     thread_.start();
 
     connect(refreshBtn_, &QPushButton::clicked, this, &MainWindow::refreshPorts);
@@ -266,6 +270,8 @@ void MainWindow::sendLimits()
 void MainWindow::onConnected(bool connected)
 {
     connected_ = connected;
+    received_ = failed_ = 0;
+    lastReading_.clear();
     stateLabel_->setText(connected ? tr("connected") : tr("disconnected"));
     if (!connected)
     {
@@ -287,8 +293,17 @@ void MainWindow::onSupportedLimits(const avm_emon::SupportedLimits &limits)
     fillCurrentCombo(curTypeCombo_->currentData().toInt());
 }
 
+void MainWindow::updateReadStatus()
+{
+    stateLabel_->setText(tr("Last %1 | OK %2 | Errors %3")
+        .arg(lastReading_.isEmpty() ? tr("none") : lastReading_).arg(received_).arg(failed_));
+}
+
 void MainWindow::onMeasured(const avm_emon::CalibratedAnalogInputs &v, quint16 curType, quint16 curIdx, quint16 voltIdx)
 {
+    ++received_;
+    lastReading_ = QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss"));
+    updateReadStatus();
     const double u[3] = { v.Ua, v.Ub, v.Uc }, i[3] = { v.Ia, v.Ib, v.Ic }, phi[3] = { v.phiIaUa, v.phiIbUb, v.phiIcUc };
     const double uu[3] = { v.phiUaUb, v.phiUbUc, v.phiUcUa };
     for (int k = 0; k < 3; ++k)

@@ -33,6 +33,7 @@ private:
     void onSupportedLimits(const avm_emon::SupportedLimits &limits);
     void onMeasured(const avm_emon::CalibratedAnalogInputs &v, quint16 curType, quint16 curIdx, quint16 voltIdx);
     void onBusy(bool on);
+    void updateReadStatus();
     void clearValues();
     void appendLog(const QString &line);
     void updateEnabled();
@@ -46,6 +47,8 @@ private:
     QDoubleSpinBox *freq_;
     QComboBox *curTypeCombo_, *curRangeCombo_, *voltRangeCombo_;
     avm_vectorwidget::VectorDiagram *diagram_;
+    int received_ = 0, failed_ = 0;
+    QString lastReading_;
     QLabel *infoLabel_, *stateLabel_;
     QPlainTextEdit *log_;
 
